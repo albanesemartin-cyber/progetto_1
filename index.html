@@ -321,6 +321,20 @@ body.in-wiz .band{padding-top:max(14px,env(safe-area-inset-top))}
 .sec-h{font-size:21px;margin:26px 0 10px}.sec-h:first-child{margin-top:4px}
 #s-profilo .wz-body{display:grid;gap:12px}
 #s-profilo .pc-grid{margin-top:4px}
+
+/* racconto con Ollama */
+.story{display:grid;gap:12px}
+.st-stato{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;margin:8px 0}
+.st-dot{width:10px;height:10px;border-radius:50%;background:var(--mut)}.st-stato.ok .st-dot{background:#14b85a}.st-stato.ko .st-dot{background:var(--acc2)}
+.st-mod{font:inherit;font-size:14px;padding:6px 10px;border-radius:99px;border:1px solid var(--bar);background:var(--card);color:var(--ink)}
+.st-retry{font:inherit;font-size:14px;border:0;background:none;color:var(--acc);text-decoration:underline;cursor:pointer}
+.st-help{background:var(--card);border-radius:16px;padding:12px 14px;line-height:1.5;margin-bottom:6px}
+.st-err{color:var(--acc2);margin:4px 0}
+.st-act{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.st-text{font-size:17px;line-height:1.6;white-space:pre-wrap;min-height:1.6em}
+.st-ai{margin:12px 0 0;color:color-mix(in oklab,var(--ink) 55%,transparent)}
+.st-out[aria-busy=true] .st-text::after{content:"▍";animation:blink 1s steps(2) infinite;color:var(--acc)}
+@keyframes blink{50%{opacity:0}}
 </style>
 </head>
 <body>
@@ -399,6 +413,7 @@ body.in-wiz .band{padding-top:max(14px,env(safe-area-inset-top))}
       <article class="wz-step" id="wz-theme" tabindex="-1"><h2 class="wz-h" id="wzThemeH"></h2><p class="wz-sub" id="wzThemeSub"></p><div class="wz-body" id="wzTheme"></div></article>
       <article class="wz-step" id="wz-awards" tabindex="-1"><h2 class="wz-h">I premi.</h2><p class="wz-sub">Chi vince cosa, secondo i numeri.</p><div class="wz-body" id="wzAwards"></div></article>
       <article class="wz-step" id="wz-profile" tabindex="-1"><h2 class="wz-h" id="wzProfileH"></h2><p class="wz-sub" id="wzProfileSub"></p><div class="wz-body" id="wzProfile"></div></article>
+      <article class="wz-step" id="wz-story" tabindex="-1"><h2 class="wz-h">Il racconto.</h2><p class="wz-sub">Una versione scritta a parole, con l’AI sul tuo computer.</p><div class="wz-body" id="wzStory"></div></article>
       <article class="wz-step" id="wz-end" tabindex="-1"><svg class="mascot wz-mascot" viewBox="-10 -10 180 180" role="img" aria-label="Chatty"><use href="#mascot"/></svg>
         <h2 class="wz-h">E per ora, finisce qui.</h2><p class="wz-sub" id="wzEndSub"></p>
         <div class="wz-cta"><button class="btn cta" id="wzReport" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Crea report</button>
@@ -1415,6 +1430,8 @@ function reportHTML() {
     c.querySelectorAll('.fig svg').forEach((n, i) => { const w = sv[i].clientWidth, h = sv[i].clientHeight; if (!w || !h) return; n.setAttribute('viewBox', `0 0 ${w} ${h}`); n.removeAttribute('style'); n.parentElement.style.cssText = `aspect-ratio:${w}/${h};min-height:0`; });
     const sels = [...el.querySelectorAll('select')];
     c.querySelectorAll('select').forEach((n, i) => { const t = sels[i].selectedOptions[0]; const s = document.createElement('p'); s.className = 'small mut'; s.textContent = t ? t.textContent : ''; n.replaceWith(s); });
+    c.querySelectorAll('.story-ctl').forEach(n => n.remove());
+    c.querySelectorAll('.story:not(.has)').forEach(n => { const w = n.parentElement, h = w && w.previousElementSibling; if (h && h.classList.contains('sec-h')) h.remove(); (w && w.id === 'profStory' ? w : n).remove(); });
     c.querySelectorAll('button,.tip,input').forEach(n => n.remove());
     c.querySelectorAll('details').forEach(d => d.open = true);
     c.querySelectorAll('[data-enter]').forEach(n => n.removeAttribute('data-enter'));
@@ -1721,6 +1738,18 @@ function fullHTML(c, kind) {
     + `<h3 class="sec-h">${KINDS[kind].th[0]}</h3><p class="sub">${KINDS[kind].th[1]}</p>${themeHTML(c, kind)}`;
 }
 
+function facts(c, kind) {
+  const a = A(), S = metrics(c), group = c.people.length > 2, K = KINDS[kind];
+  const P = c.people.filter(p => S[p[0]].n >= 5).slice(0, group ? 5 : 2), all = c.people.map(p => S[p[0]]).filter(s => s.n >= 5);
+  const T = themeCounts(c, kind), L2 = [];
+  L2.push(`Tipo di chat: ${K.label.toLowerCase()}${group ? ` (gruppo di ${c.people.length} persone)` : ' (due persone)'}`);
+  L2.push(`Periodo: dal ${a.fmtD(c.M[0].date)} al ${a.fmtD(c.M[c.M.length - 1].date)}, ${c.M.length} messaggi in ${c.days} giorni`);
+  P.forEach(p => { const s = S[p[0]], pr = persona(s, all, c); L2.push(`Persona: ${s.name}. Stile: ${pr.title}${pr.tags.length ? ' (' + pr.tags.join(', ') + ')' : ''}. ` + bullets(s, all, c, kind).join(' ')); });
+  L2.push('Insieme: ' + together(c, kind).join(' '));
+  const th = K.th[2].filter(i => !i[1].startsWith('$') && i[2] !== 'pct').map(i => [i[0], c.people.reduce((t, [n]) => t + (T[n][i[1]] || 0), 0)]).filter(x => x[1] > 0);
+  if (th.length) L2.push('Conteggi: ' + th.map(x => `${x[0]} ${x[1]}`).join('; '));
+  return L2.join('\n');
+}
 function guessKind(name, c) {
   const t = String(name || '').toLowerCase();
   if (/famigli|family|mamma|papà|papa\b|nonn|fratell|sorell|\bzi[oa]\b|cugin/.test(t)) return 'famiglia';
@@ -1728,7 +1757,104 @@ function guessKind(name, c) {
   if (c.people.length === 2 && /amore|tesoro|love|❤|💕|💖/.test(t)) return 'coppia';
   return 'amici';
 }
-window.__prof = { KINDS, KIND_ORDER, metrics, themeHTML, awardsHTML, profileHTML, fullHTML, guessKind };
+window.__prof = { facts, KINDS, KIND_ORDER, metrics, themeHTML, awardsHTML, profileHTML, fullHTML, guessKind };
+})();
+
+</script>
+<script>
+(() => {
+const A = () => window.__app, P = () => window.__prof, OLL = 'http://127.0.0.1:11434';
+const S = { text: '', cur: null, kind: null, running: false, ctrl: null, models: null, model: '', empty: false };
+const roots = new Set();
+const kindNow = () => (window.__flow && window.__flow.kind && window.__flow.kind()) || 'amici';
+const TONI = {
+  coppia: 'tono affettuoso e un po’ giocoso, senza essere sdolcinato',
+  amici: 'tono leggero, complice e ironico, come tra amici',
+  famiglia: 'tono caldo e familiare, con un filo di ironia gentile',
+  lavoro: 'tono professionale ma umano, concreto e rispettoso',
+  altro: 'tono neutro, curioso e gentile',
+};
+function sync() {
+  const c = A().cur, k = kindNow();
+  if (S.cur !== c || S.kind !== k) { if (S.ctrl) S.ctrl.abort(); S.text = ''; S.running = false; S.cur = c; S.kind = k; }
+}
+async function loadModels() {
+  S.models = null; paint();
+  try {
+    const r = await fetch(`${OLL}/api/tags`); if (!r.ok) throw 0;
+    const m = ((await r.json()).models || []).map(x => x.name).filter(n => !/embed/i.test(n));
+    S.models = m; S.empty = !m.length; if (!m.includes(S.model)) S.model = m.find(n => /gemma3/.test(n)) || m[0] || '';
+  } catch { S.models = []; S.empty = false; }
+  paint();
+}
+function prompt() {
+  const c = A().cur, k = kindNow();
+  return [
+    { role: 'system', content: `Sei un narratore italiano. Scrivi un breve racconto (180-240 parole, 3 o 4 paragrafi) su come sono le persone di una chat WhatsApp e sul loro rapporto, con ${TONI[k]}. Usa SOLO i dati forniti: non inventare episodi, luoghi, fatti, età, sentimenti non supportati dai numeri, e non citare numeri esatti più di due o tre volte. Parla delle persone per nome, in terza persona (o con "voi" se sono due), senza stereotipi di genere. Non fare diagnosi psicologiche. Scrivi solo il racconto in prosa, senza titoli, elenchi o markdown.` },
+    { role: 'user', content: 'Ecco i dati calcolati sulla chat:\n' + P().facts(c, k) },
+  ];
+}
+async function go() {
+  sync(); if (S.running || !S.model) return;
+  S.running = true; S.text = ''; S.ctrl = new AbortController(); const ctl = S.ctrl; paint();
+  try {
+    const r = await fetch(`${OLL}/api/chat`, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: S.model, stream: true, messages: prompt(), options: { temperature: .7, num_ctx: 4096 } }) });
+    if (!r.ok) throw new Error('Ollama ha risposto ' + r.status);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true }); let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+        try { const j = JSON.parse(line); if (j.message && j.message.content) { S.text += j.message.content; paint(true); } } catch {}
+      }
+    }
+  } catch (e) { if (e.name !== 'AbortError') { S.text = S.text || ''; S.err = 'Non sono riuscito a scrivere il racconto: ' + (e.message || e) + '. Controlla che Ollama sia acceso.'; } }
+  S.running = false; S.ctrl = null; S.text = S.text.trim(); paint();
+}
+function stop() { if (S.ctrl) S.ctrl.abort(); }
+function paint(fast) {
+  sync();
+  roots.forEach(r => {
+    if (!r.isConnected) return;
+    const q = s => r.querySelector(s), esc = A().esc;
+    const has = !!S.text;
+    r.classList.toggle('has', has);
+    q('.st-text').textContent = S.text; q('.st-out').hidden = !has && !S.running;
+    q('.st-out').setAttribute('aria-busy', S.running);
+    if (fast) return;
+    const ok = S.models && S.models.length;
+    q('.st-txt').textContent = S.models === null ? 'Cerco il modello locale…' : ok ? 'Modello locale:' : S.empty ? 'Ollama è acceso ma non ha modelli.' : 'Non trovo Ollama su questo PC.';
+    q('.st-stato').className = 'st-stato ' + (ok ? 'ok' : S.models === null ? '' : 'ko');
+    const sel = q('.st-mod'); sel.hidden = !ok; sel.disabled = S.running;
+    if (ok) { sel.innerHTML = S.models.map(n => `<option ${n === S.model ? 'selected' : ''}>${esc(n)}</option>`).join(''); }
+    q('.st-retry').hidden = S.models === null || !!ok;
+    const help = q('.st-help'); help.hidden = S.models === null || !!ok;
+    help.innerHTML = S.empty ? 'Scarica un modello dal terminale: <code>ollama pull gemma3:4b</code>, poi premi Riprova.'
+      : '1. Installa Ollama da ollama.com e scarica un modello: <code>ollama pull gemma3:4b</code><br>2. Se la pagina è aperta da file, riavvia Ollama con <code>OLLAMA_ORIGINS=null ollama serve</code> (Windows: <code>set OLLAMA_ORIGINS=null</code> e poi <code>ollama serve</code>).<br>Poi premi Riprova.';
+    q('.st-go').disabled = !ok || S.running; q('.st-go').textContent = S.running ? 'Sto scrivendo…' : has ? 'Riscrivi' : 'Scrivi il racconto';
+    q('.st-stop').hidden = !S.running;
+    const er = q('.st-err'); er.hidden = !S.err || S.running; er.textContent = S.err || '';
+  });
+  if (!fast && window.__flow && window.__flow.chrome) window.__flow.chrome();
+}
+function mount(el) {
+  el.innerHTML = `<div class="story"><div class="story-ctl">
+    <p class="small mut st-intro">Facoltativo. Un modello AI che gira sul tuo computer (Ollama) trasforma i numeri in un breve racconto. Non escono dal computer né la chat né il testo.</p>
+    <div class="st-stato"><span class="st-dot"></span><span class="st-txt"></span><select class="st-mod" hidden aria-label="Modello locale"></select><button class="st-retry" type="button" hidden>Riprova</button></div>
+    <div class="st-help small" hidden></div><p class="st-err small" role="alert" hidden></p>
+    <div class="st-act"><button class="btn cta st-go" type="button">Scrivi il racconto</button><button class="btn alt st-stop" type="button" hidden>Ferma</button></div></div>
+    <article class="pc pc-lav st-out" hidden><h3>Il racconto</h3><div class="st-text"></div><p class="small st-ai">Scritto da un modello AI locale a partire dai numeri della chat: può sbagliare.</p></article></div>`;
+  const r = el.firstElementChild; roots.add(r);
+  r.querySelector('.st-go').onclick = () => { S.err = ''; go(); };
+  r.querySelector('.st-stop').onclick = stop;
+  r.querySelector('.st-retry').onclick = loadModels;
+  r.querySelector('.st-mod').onchange = e => { S.model = e.target.value; };
+  if (S.models === null && !S.loading) { S.loading = true; loadModels().finally(() => S.loading = false); } else paint();
+  paint();
+}
+window.__story = { mount, has: () => { sync(); return !!S.text; }, paint };
 })();
 
 </script>
@@ -1742,7 +1868,7 @@ let kind = 'amici';
 const order = () => {
   const c = A().cur, ok = c && c.people.filter(p => p[1].n >= 5).length >= 2;
   const mid = P().KINDS[kind].mid.filter(s => s !== 'awards' || ok);
-  return ['names', 'kind', 'period', 'load', 'num', ...mid, 'profile', 'end'];
+  return ['names', 'kind', 'period', 'load', 'num', ...mid, 'profile', 'story', 'end'];
 };
 const vis = () => order().filter(s => s !== 'load');
 const PAL = ['#7c4dff', '#ff7ab8', '#ff8a3d', '#2bc4a0', '#f5c542', '#9aa3b2'];
@@ -1804,6 +1930,7 @@ const RENDER = {
     const c = A().cur, h = P().awardsHTML(c, kind);
     $('wzAwards').className = 'wz-body'; $('wzAwards').innerHTML = h || '<div class="pc pc-lav"><p class="sub">Servono almeno due persone con qualche messaggio.</p></div>';
   },
+  story() { if (!$('wzStory').firstChild) window.__story.mount($('wzStory')); else window.__story.paint(); },
   profile() {
     const c = A().cur, K = P().KINDS[kind];
     $('wzProfileH').textContent = K.ph[0]; $('wzProfileSub').textContent = K.ph[1];
@@ -1918,7 +2045,7 @@ function chrome() {
   $('wzBar').style.width = (step === 'load' ? 2 : n) / VIS.length * 100 + '%';
   $('wzBar').parentElement.setAttribute('aria-valuenow', Math.round(n / VIS.length * 100));
   $('wzFoot').hidden = step === 'load' || step === 'end';
-  $('wzNext').textContent = NEXT_LABEL[step] || 'Continua';
+  $('wzNext').textContent = step === 'story' ? (window.__story.has() ? 'Continua' : 'Salta') : (NEXT_LABEL[step] || 'Continua');
   $('wzBack').style.visibility = step === 'load' ? 'hidden' : 'visible';
 }
 function go(id, dir = 'fwd') {
@@ -1963,6 +2090,7 @@ function fillDetail() {
   const b = $('profBody'); if (!b || !A().cur) return;
   $('profSub').textContent = '';
   b.innerHTML = P().fullHTML(A().cur, kind);
+  const sl = document.createElement('div'); sl.id = 'profStory'; const sh = document.createElement('h3'); sh.className = 'sec-h'; sh.textContent = 'Il racconto'; b.append(sh, sl); window.__story.mount(sl);
 }
 function toDetail(target) {
   fillDetail(); toDetailSlots(); $('wiz').hidden = true; document.body.classList.remove('in-wiz'); $('out').hidden = false;
@@ -2014,7 +2142,7 @@ stage.addEventListener('touchend', e => {
   const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
   if (Math.abs(dx) > 70 && Math.abs(dy) < 60 && !['names', 'kind', 'period', 'load'].includes(step)) { if (dx < 0 && !$('wzFoot').hidden) next(); else if (dx > 0) back(); }
 }, { passive: true });
-window.__flow = { begin, reset, fillDetail };
+window.__flow = { begin, reset, fillDetail, kind: () => kind, chrome: () => { if (step) chrome(); } };
 })();
 
 </script>

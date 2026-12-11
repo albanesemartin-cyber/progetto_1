@@ -9,6 +9,6 @@ App web in un solo file (`index.html`) che analizza in locale una chat esportata
 4. Crea il report (HTML scaricabile), salvalo in PDF o esplora la vista dettagliata, la ricerca e le schede da condividere.
 
 ## Note
-- Funziona offline; le domande alla chat usano un modello locale (Ollama) se disponibile.
+- Funziona offline. Ollama è facoltativo: se è installato, abilita "Fai domande alla chat" e il passo "Il racconto" (un testo discorsivo scritto da un modello locale a partire dai soli numeri della chat, non dai messaggi). Avvio consigliato: `OLLAMA_ORIGINS=null ollama serve`.
 - I testi sulle persone sono generati da regole sui numeri della chat, non da un'AI.
 - `anteprime/` contiene le immagini di esempio del percorso e dei report (dati di prova inventati).
